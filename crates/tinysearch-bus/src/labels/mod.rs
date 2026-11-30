@@ -23,6 +23,7 @@ pub fn provider_label(provider: &str) -> Cow<'_, str> {
         "keenable" => "Keenable",
         "serply" => "Serply",
         "firecrawl" => "Firecrawl",
+        "contextdev" => "Context.dev",
         other => other,
     })
 }

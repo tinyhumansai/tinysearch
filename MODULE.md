@@ -10,6 +10,12 @@ The `tinysearch` native module implements TinyBus ABI v1 and serves the
 `SearchConfig`, including credentials; tool arguments must never carry those
 credentials. Reinitialization replaces the connection and service state.
 
+The optional `contextdev` direct provider serves Search through
+`contextdev_search`. It requires its own private credential and returns
+inline Context.dev Highlights through the existing results and citations
+fields; it adds no wire fields or managed backend route. See the
+[provider configuration](README.md#built-in-providers).
+
 By default `ListTools` presents capability roles (`web_search_tool`,
 `web_answer_tool`, `web_contents_tool`, `web_image_search_tool`), each
 dispatched across an ordered provider list with fallback. Image search

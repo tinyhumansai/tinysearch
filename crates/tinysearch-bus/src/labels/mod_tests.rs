@@ -16,6 +16,7 @@ fn known_ids_map_to_display_names() {
         ("keenable", "Keenable"),
         ("serply", "Serply"),
         ("firecrawl", "Firecrawl"),
+        ("contextdev", "Context.dev"),
     ] {
         assert_eq!(provider_label(id), label);
     }

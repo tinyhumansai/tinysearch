@@ -17,7 +17,7 @@ pub fn provider_roles(provider: &str) -> &'static [Role] {
         "gemini_deep_research" => &[Role::Answer],
         "tinyfish" | "tavily" | "keenable" | "firecrawl" => &[Role::Search, Role::Contents],
         "brave" | "searxng" => &[Role::Search, Role::Images],
-        "querit" | "seltz" | "serply" => &[Role::Search],
+        "querit" | "seltz" | "serply" | "contextdev" => &[Role::Search],
         _ => &[],
     }
 }
@@ -38,6 +38,7 @@ pub fn default_role_providers(role: Role) -> &'static [&'static str] {
             "keenable",
             "serply",
             "firecrawl",
+            "contextdev",
             "gemini",
         ],
         Role::Answer => &["gemini", "gemini_deep_research", "exa", "parallel"],
@@ -69,6 +70,7 @@ pub fn role_provider_tool(role: Role, provider: &str) -> Option<&'static str> {
         (Role::Search, "keenable") => "keenable_search",
         (Role::Search, "serply") => "serply_search",
         (Role::Search, "firecrawl") => "firecrawl_search",
+        (Role::Search, "contextdev") => "contextdev_search",
         (Role::Answer, "gemini_deep_research") => "gemini_deep_research",
         (Role::Answer, "exa") => "exa_answer",
         (Role::Answer, "parallel") => "parallel_chat",

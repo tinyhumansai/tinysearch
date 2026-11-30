@@ -39,7 +39,7 @@ role that has at least one usable provider:
 
 | Role | Tool | Arguments | Providers (default order) |
 | --- | --- | --- | --- |
-| `search` | `web_search_tool` | `query`, `max_results?` (1-20), `provider?` | exa, brave, tavily, parallel, querit, seltz, searxng, tinyfish, keenable, serply, firecrawl, gemini |
+| `search` | `web_search_tool` | `query`, `max_results?` (1-20), `provider?` | exa, brave, tavily, parallel, querit, seltz, searxng, tinyfish, keenable, serply, firecrawl, contextdev, gemini |
 | `answer` | `web_answer_tool` | `query`, `depth?` (`quick` or `deep`), `provider?` | gemini, gemini_deep_research, exa, parallel |
 | `contents` | `web_contents_tool` | `urls` (1-10), `query?`, `provider?` | exa, tavily, parallel, tinyfish, keenable, firecrawl |
 | `images` | `web_image_search_tool` | `query`, `max_results?` (1-20, alias `count`), `country?` (2 letters), `provider?` | brave, searxng |
@@ -220,6 +220,19 @@ markdown. Pages that fail are counted in `provider_data.failed_count`; when
 every page fails, the first failure's code is returned so the contents role
 can fall back. Every request carries `"integration": "_tinysearch"`, which
 names the calling integration and no user or host.
+
+Context.dev (`contextdev_search`) is a direct, own-key search provider. It
+posts to `https://api.context.dev/v1/web/search` with bearer authentication,
+the query (up to 500 characters), and 1–20 results, requesting inline
+query-relevant Highlights by default. Successful passages become snippets;
+when a page has no passages, its description is labelled as a description.
+Partial collections are rejected rather than presented as complete.
+In the generic Search role, longer queries remain available to other configured
+providers; its 500-character limit applies when pinned or when it is the only
+available Search provider.
+Configure `providers.contextdev` with a credential to enable it. Context.dev API usage
+is billed to that provider account. OpenHuman also needs a module release and
+a host credentials/settings entry before users can select this provider.
 
 Every response bounds results, citations, snippets, answers, and retained
 provider metadata. Upstream error bodies are not returned or logged. Provider

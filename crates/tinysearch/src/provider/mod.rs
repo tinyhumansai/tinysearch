@@ -128,7 +128,7 @@ impl BuiltinProvider {
                 exa_request(&request)?
             }
             "exa" | "parallel" | "brave" | "querit" | "tavily" | "seltz" | "searxng"
-            | "tinyfish" | "keenable" | "serply" | "firecrawl" => {
+            | "tinyfish" | "keenable" | "serply" | "firecrawl" | "contextdev" => {
                 return direct::run(&self.client, self.name, config, request).await;
             }
             "gemini" => return self.gemini(config, backend, request, role).await,

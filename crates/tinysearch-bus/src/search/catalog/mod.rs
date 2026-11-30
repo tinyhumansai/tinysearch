@@ -26,6 +26,7 @@ pub const PROVIDERS: &[&str] = &[
     "keenable",
     "serply",
     "firecrawl",
+    "contextdev",
 ];
 
 /// Providers that support [`ProviderRoute::Backend`] through the managed
@@ -47,6 +48,7 @@ const KEYED_DIRECT_PROVIDERS: &[&str] = &[
     "tinyfish",
     "serply",
     "firecrawl",
+    "contextdev",
 ];
 
 /// Gemini models the managed backend accepts for grounded generation.
@@ -214,6 +216,12 @@ fn direct_provider_specs() -> BTreeMap<String, Vec<ToolSpec>> {
         ("keenable".into(), keenable),
         ("serply".into(), serply),
         ("firecrawl".into(), firecrawl_specs()),
+        ("contextdev".into(), vec![tool(
+            "contextdev_search",
+            "Search the web with Context.dev and inline relevant passages",
+            json!({"query":{"type":"string","minLength":1,"maxLength":500},"max_results":{"type":"integer","minimum":1,"maximum":20}}),
+            &["query"],
+        )]),
     ]
     .into()
 }
