@@ -90,16 +90,52 @@ fn stage_artifact(
     Ok(staged_artifact)
 }
 
+/// The library Cargo built for this test run. Older Cargo layouts put it in
+/// the profile's `deps/` directory beside the test binary. Newer ones give
+/// each build its own `build/tinysearch/<hash>/out/` directory, so builds with
+/// other feature sets sit beside it and nothing tells them apart; then exactly
+/// one library must be there, or `TINYSEARCH_TEST_MODULE` must name it.
+fn built_library(test_dir: &Path) -> io::Result<PathBuf> {
+    let beside = tinybus::test_support::artifact_path(test_dir, "tinysearch");
+    if beside.is_file() {
+        return Ok(beside);
+    }
+    let builds = test_dir
+        .parent()
+        .and_then(Path::parent)
+        .ok_or_else(|| io::Error::other("test executable has no build directory"))?;
+    let mut found: Vec<PathBuf> = fs::read_dir(builds)?
+        .flatten()
+        .map(|build| tinybus::test_support::artifact_path(build.path().join("out"), "tinysearch"))
+        .filter(|library| library.is_file())
+        .collect();
+    match found.len() {
+        0 => Err(io::Error::new(
+            io::ErrorKind::NotFound,
+            format!(
+                "TinySearch cdylib artifact not found at {}",
+                beside.display()
+            ),
+        )),
+        1 => Ok(found.remove(0)),
+        _ => Err(io::Error::other(format!(
+            "several TinySearch cdylib builds under {}; run `cargo clean -p tinysearch` first, \
+             or set TINYSEARCH_TEST_MODULE to the library in an extracted module archive",
+            builds.display()
+        ))),
+    }
+}
+
 fn staged_test_artifact() -> Result<(tempfile::TempDir, PathBuf), Box<dyn Error>> {
     let archive_artifact = std::env::var_os("TINYSEARCH_TEST_MODULE").map(PathBuf::from);
     let artifact = if let Some(artifact) = archive_artifact.as_ref() {
         artifact.clone()
     } else {
         let executable = std::env::current_exe()?;
-        let target_dir = executable
+        let parent = executable
             .parent()
             .ok_or_else(|| io::Error::other("test executable has no parent directory"))?;
-        tinybus::test_support::artifact_path(target_dir, "tinysearch")
+        built_library(parent)?
     };
     if !artifact.is_file() {
         return Err(io::Error::new(

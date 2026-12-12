@@ -1348,6 +1348,36 @@ fn querit_preserves_nested_filter_shapes() -> TestResult<()> {
 }
 
 #[test]
+fn querit_builds_the_date_from_a_range_or_a_filter_string() -> TestResult<()> {
+    let filters = |arguments: Value| -> TestResult<Value> {
+        let prepared = direct::prepare(
+            "querit",
+            &ProviderConfig::default(),
+            &request("querit_search", arguments),
+            "secret",
+        )?;
+        Ok(prepared.3.ok_or("missing prepared request body")?["filters"].clone())
+    };
+    assert_eq!(
+        filters(json!({"query":"rust","from_date":" 2026-01-01 ","to_date":"2026-02-01"}))?,
+        json!({"timeRange":{"date":"2026-01-01to2026-02-01"}})
+    );
+    assert_eq!(
+        filters(json!({"query":"rust","to_date":"2026-02-01"}))?,
+        json!({"timeRange":{"date":"2026-02-01"}})
+    );
+    assert_eq!(
+        filters(json!({"query":"rust","filters":{"timeRange":" last_month "}}))?,
+        json!({"timeRange":{"date":"last_month"}})
+    );
+    assert_eq!(
+        filters(json!({"query":"rust","filters":{"timeRange":7}}))?,
+        json!({"timeRange":7})
+    );
+    Ok(())
+}
+
+#[test]
 fn querit_ignores_malformed_top_level_site_filters() -> TestResult<()> {
     let prepared = direct::prepare(
         "querit",
