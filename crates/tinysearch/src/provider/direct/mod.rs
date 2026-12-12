@@ -8,6 +8,7 @@ use serde_json::Value;
 use std::time::Duration;
 
 mod brave;
+mod contextdev;
 mod exa;
 mod firecrawl;
 mod keenable;
@@ -115,6 +116,7 @@ fn normalize_response(
 ) -> Result<ExecuteToolResponse> {
     let value = match provider {
         "brave" => brave::unwrap(request, &value),
+        "contextdev" => contextdev::unwrap(request, config, &value)?,
         "querit" => querit::unwrap(&value)?,
         "serply" => serply::unwrap(request, &value),
         "tavily" => tavily::unwrap(request, value)?,
@@ -215,6 +217,7 @@ pub(super) fn prepare(
     match provider {
         "exa" => exa::prepare(&request, key),
         "brave" => brave::prepare(&request, key),
+        "contextdev" => contextdev::prepare(&request, key),
         "querit" => querit::prepare(&request, key),
         "tavily" => tavily::prepare(&request, key),
         "seltz" => seltz::prepare(&request, key),

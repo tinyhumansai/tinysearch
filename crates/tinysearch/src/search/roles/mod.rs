@@ -65,6 +65,19 @@ impl SearchService {
         let mut failed: Vec<String> = Vec::new();
         let mut last_error = None;
         for provider in candidates {
+            // The generic role permits queries beyond Context.dev's limit.
+            // Keep other providers usable without truncating the query.
+            if explicit.is_none()
+                && role == Role::Search
+                && provider == "contextdev"
+                && args
+                    .get("query")
+                    .and_then(Value::as_str)
+                    .is_some_and(|query| query.chars().count() > 500)
+            {
+                last_error.get_or_insert(Error::InvalidArguments);
+                continue;
+            }
             let tool = role_provider_tool(role, &provider)
                 .and_then(|name| {
                     available

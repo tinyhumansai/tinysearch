@@ -33,6 +33,12 @@ The current module-release contract is in
 implementation sequence in
 [`plans/tinybus-module-release.md`](plans/tinybus-module-release.md).
 
+For provider setup, see [Built-in providers](../README.md#built-in-providers).
+Context.dev uses a direct `providers.contextdev` entry with its private
+`credential`. Its 500-character query limit applies to pinned requests or when
+it is the only available Search provider. Mixed-provider Search can route
+longer queries to another configured provider.
+
 ## Conventions
 
 - Keep every Markdown file at 500 lines or fewer. When a topic outgrows that,
