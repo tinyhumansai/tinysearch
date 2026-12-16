@@ -1610,7 +1610,10 @@ async fn querit_and_tavily_direct_map_auth_and_status() -> TestResult<()> {
             credential: Some("q-secret".into()),
             ..ProviderConfig::default()
         },
-        &request("querit_contents", json!({"urls": ["https://querit.test/fail"]})),
+        &request(
+            "querit_contents",
+            json!({"urls": ["https://querit.test/fail"]}),
+        ),
     )
     .await
     .err()

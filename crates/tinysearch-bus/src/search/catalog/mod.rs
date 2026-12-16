@@ -168,7 +168,7 @@ fn direct_provider_specs() -> BTreeMap<String, Vec<ToolSpec>> {
         tool(
             "querit_contents",
             "Extract page contents with Querit",
-            json!({"urls":urls(10),"query":text,"format":{"type":"string","enum":["markdown","text","html"]},"crawl_timeout":{"type":"integer","minimum":1,"maximum":60},"max_characters":{"type":"integer","minimum":1,"maximum":1000000}}),
+            json!({"urls":urls(10),"query":text,"format":{"type":"string","enum":["markdown","text","html"]},"crawl_timeout":{"type":"integer","minimum":1,"maximum":60},"max_characters":{"type":"integer","minimum":1,"maximum":1_000_000}}),
             &["urls"],
         ),
     ];

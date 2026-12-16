@@ -54,7 +54,7 @@ fn catalog_and_selection_are_stable() {
         mode: PresentationMode::AllTools,
         ..PresentationConfig::default()
     };
-    assert_eq!(select_tools(&specs, &all).tools.len(), 32);
+    assert_eq!(select_tools(&specs, &all).tools.len(), 33);
 }
 
 #[test]
@@ -180,13 +180,9 @@ fn provider_roles_and_defaults_match_the_contract() {
         Some("gemini_agentic_search")
     );
     assert_eq!(provider_roles("gemini_deep_research"), [Role::Answer]);
-    assert_eq!(provider_roles("tinyfish"), [Role::Search, Role::Contents]);
-    assert_eq!(provider_roles("tavily"), [Role::Search, Role::Contents]);
-    assert_eq!(provider_roles("querit"), [Role::Search, Role::Contents]);
-    assert_eq!(
-        role_provider_tool(Role::Contents, "querit"),
-        Some("querit_contents")
-    );
+    for provider in ["tinyfish", "tavily", "querit"] {
+        assert_eq!(provider_roles(provider), [Role::Search, Role::Contents]);
+    }
     for provider in ["seltz", "serply"] {
         assert_eq!(provider_roles(provider), [Role::Search]);
     }
@@ -258,6 +254,14 @@ fn provider_roles_and_defaults_match_the_contract() {
     );
     // The TinyHumans backend does not proxy TinyFish: it is own-key only.
     assert_eq!(BACKEND_PROVIDERS, ["exa", "gemini"]);
+}
+
+#[test]
+fn querit_contents_role_tool_is_mapped() {
+    assert_eq!(
+        role_provider_tool(Role::Contents, "querit"),
+        Some("querit_contents")
+    );
 }
 
 #[test]
