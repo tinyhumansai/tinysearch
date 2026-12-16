@@ -54,7 +54,7 @@ fn catalog_and_selection_are_stable() {
         mode: PresentationMode::AllTools,
         ..PresentationConfig::default()
     };
-    assert_eq!(select_tools(&specs, &all).tools.len(), 32);
+    assert_eq!(select_tools(&specs, &all).tools.len(), 33);
 }
 
 #[test]
@@ -180,9 +180,10 @@ fn provider_roles_and_defaults_match_the_contract() {
         Some("gemini_agentic_search")
     );
     assert_eq!(provider_roles("gemini_deep_research"), [Role::Answer]);
-    assert_eq!(provider_roles("tinyfish"), [Role::Search, Role::Contents]);
-    assert_eq!(provider_roles("tavily"), [Role::Search, Role::Contents]);
-    for provider in ["querit", "seltz", "serply"] {
+    for provider in ["tinyfish", "tavily", "querit"] {
+        assert_eq!(provider_roles(provider), [Role::Search, Role::Contents]);
+    }
+    for provider in ["seltz", "serply"] {
         assert_eq!(provider_roles(provider), [Role::Search]);
     }
     for provider in ["brave", "searxng"] {
@@ -227,6 +228,7 @@ fn provider_roles_and_defaults_match_the_contract() {
             "exa",
             "tavily",
             "parallel",
+            "querit",
             "tinyfish",
             "keenable",
             "firecrawl"
@@ -252,6 +254,14 @@ fn provider_roles_and_defaults_match_the_contract() {
     );
     // The TinyHumans backend does not proxy TinyFish: it is own-key only.
     assert_eq!(BACKEND_PROVIDERS, ["exa", "gemini"]);
+}
+
+#[test]
+fn querit_contents_role_tool_is_mapped() {
+    assert_eq!(
+        role_provider_tool(Role::Contents, "querit"),
+        Some("querit_contents")
+    );
 }
 
 #[test]
@@ -288,7 +298,7 @@ fn direct_tools_require_a_nonempty_private_credential() {
     assert_eq!(available["exa"].len(), 4);
     assert_eq!(available["parallel"].len(), 9);
     assert_eq!(available["brave"].len(), 4);
-    assert_eq!(available["querit"].len(), 1);
+    assert_eq!(available["querit"].len(), 2);
     assert_eq!(available["tavily"].len(), 2);
     assert_eq!(available["seltz"].len(), 1);
     assert_eq!(available["tinyfish"].len(), 3);

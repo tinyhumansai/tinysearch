@@ -15,9 +15,11 @@ pub fn provider_roles(provider: &str) -> &'static [Role] {
         "exa" | "parallel" => &[Role::Search, Role::Answer, Role::Contents],
         "gemini" => &[Role::Search, Role::Answer],
         "gemini_deep_research" => &[Role::Answer],
-        "tinyfish" | "tavily" | "keenable" | "firecrawl" => &[Role::Search, Role::Contents],
+        "tinyfish" | "tavily" | "querit" | "keenable" | "firecrawl" => {
+            &[Role::Search, Role::Contents]
+        }
         "brave" | "searxng" => &[Role::Search, Role::Images],
-        "querit" | "seltz" | "serply" => &[Role::Search],
+        "seltz" | "serply" => &[Role::Search],
         _ => &[],
     }
 }
@@ -45,6 +47,7 @@ pub fn default_role_providers(role: Role) -> &'static [&'static str] {
             "exa",
             "tavily",
             "parallel",
+            "querit",
             "tinyfish",
             "keenable",
             "firecrawl",
@@ -76,6 +79,7 @@ pub fn role_provider_tool(role: Role, provider: &str) -> Option<&'static str> {
         (Role::Contents, "tavily") => "tavily_extract",
         (Role::Contents, "tinyfish") => "tinyfish_fetch",
         (Role::Contents, "parallel") => "parallel_extract",
+        (Role::Contents, "querit") => "querit_contents",
         (Role::Contents, "keenable") => "keenable_fetch",
         (Role::Contents, "firecrawl") => "firecrawl_scrape",
         (Role::Images, "brave") => "brave_image_search",

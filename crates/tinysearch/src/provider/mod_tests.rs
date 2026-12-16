@@ -1496,6 +1496,131 @@ fn direct_provider_config_controls_default_count_and_timeout() -> TestResult<()>
 }
 
 #[tokio::test]
+async fn querit_contents_maps_partial_success_and_metadata() -> TestResult<()> {
+    let (contents_url, contents_server) = mock(
+        200,
+        json!({
+            "error_code": 200,
+            "error_msg": "",
+            "search_id": 43,
+            "results": [{
+                "id": "p1",
+                "url": "https://querit.test/article",
+                "content": "# Article\n\nBody text",
+                "extrasMeta": {
+                    "title": "Querit Article",
+                    "publishTime": "2026-12-01T00:00:00Z"
+                }
+            }],
+            "statuses": [
+                {"id": "p1", "status": "success"},
+                {"id": "p2", "status": "failed"}
+            ]
+        }),
+    )
+    .await?;
+    let contents_result = direct::run(
+        &Client::new(),
+        "querit",
+        &ProviderConfig {
+            base_url: Some(contents_url),
+            credential: Some("q-secret".into()),
+            ..ProviderConfig::default()
+        },
+        &request(
+            "querit_contents",
+            json!({
+                "urls": ["https://querit.test/article", "https://querit.test/missing"],
+                "query": "key facts",
+                "crawl_timeout": 15,
+                "max_characters": 1200
+            }),
+        ),
+    )
+    .await?;
+    let contents_sent = contents_server.await??;
+    assert!(contents_sent.starts_with("POST /contents "));
+    assert!(
+        contents_sent
+            .to_ascii_lowercase()
+            .contains("authorization: bearer q-secret")
+    );
+    assert!(contents_sent.contains("\"extrasMeta\":true"));
+    assert!(contents_sent.contains("\"highlights\":{\"query\":\"key facts\"}"));
+    assert!(contents_sent.contains("\"crawlTimeout\":15"));
+    assert!(contents_sent.contains("\"contentMaxChars\":1200"));
+    assert_eq!(contents_result.results[0].title, "Querit Article");
+    assert_eq!(
+        contents_result.results[0].snippet.as_deref(),
+        Some("# Article\n\nBody text")
+    );
+    assert_eq!(
+        contents_result.results[0].published.as_deref(),
+        Some("2026-12-01T00:00:00Z")
+    );
+    let contents_meta = contents_result
+        .provider_data
+        .ok_or("missing contents provider data")?;
+    assert_eq!(contents_meta["searchId"], 43);
+    assert_eq!(contents_meta["failed_count"], 1);
+    Ok(())
+}
+
+#[tokio::test]
+async fn querit_direct_surfaces_contents_and_error_msg_failures() -> TestResult<()> {
+    let (failed_url, failed_server) = mock(
+        200,
+        json!({
+            "error_code": 200,
+            "error_msg": "",
+            "results": [],
+            "statuses": [{"id": "p1", "status": "failed"}]
+        }),
+    )
+    .await?;
+    let failed_err = direct::run(
+        &Client::new(),
+        "querit",
+        &ProviderConfig {
+            base_url: Some(failed_url),
+            credential: Some("q-secret".into()),
+            ..ProviderConfig::default()
+        },
+        &request(
+            "querit_contents",
+            json!({"urls": ["https://querit.test/fail"]}),
+        ),
+    )
+    .await
+    .err()
+    .ok_or("expected Querit contents error when all URLs fail")?;
+    let _ = failed_server.await??;
+    assert!(failed_err.to_string().contains("failed for 1 URLs"));
+
+    let (err_url, err_server) = mock(
+        200,
+        json!({"error_code": 401, "error_msg": "Invalid API key"}),
+    )
+    .await?;
+    let auth_err = direct::run(
+        &Client::new(),
+        "querit",
+        &ProviderConfig {
+            base_url: Some(err_url),
+            credential: Some("bad-secret".into()),
+            ..ProviderConfig::default()
+        },
+        &request("querit_search", json!({"query": "rust"})),
+    )
+    .await
+    .err()
+    .ok_or("expected Querit error_code 401 failure")?;
+    let _ = err_server.await??;
+    assert!(auth_err.to_string().contains("Invalid API key"));
+    Ok(())
+}
+
+#[tokio::test]
 async fn querit_and_tavily_direct_map_auth_and_status() -> TestResult<()> {
     let (url, server) = mock(200,json!({"response_data":{"aiapi_res":{"error_code":0,"search_id":42,"results":{"result":[{"url":"https://querit.test","sentence":["One","two"]}]}}}})).await?;
     let result = direct::run(
