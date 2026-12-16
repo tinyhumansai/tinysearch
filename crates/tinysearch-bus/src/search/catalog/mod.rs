@@ -158,12 +158,20 @@ fn direct_provider_specs() -> BTreeMap<String, Vec<ToolSpec>> {
         if kind != "image" { properties["freshness"] = json!({"type":"string","minLength":1}); }
         tool(&format!("brave_{kind}_search"), &format!("Search {kind} with Brave"), properties, &["query"])
     }).collect();
-    let querit = vec![tool(
-        "querit_search",
-        "Search with Querit",
-        json!({"query":text,"max_results":{"type":"integer","minimum":1,"maximum":20},"filters":{"type":"object"},"include_domains":urls(20),"exclude_domains":urls(20),"time_range":text,"date":text,"from_date":text,"to_date":text,"countries":urls(20),"languages":urls(20)}),
-        &["query"],
-    )];
+    let querit = vec![
+        tool(
+            "querit_search",
+            "Search with Querit",
+            json!({"query":text,"max_results":{"type":"integer","minimum":1,"maximum":20},"filters":{"type":"object"},"include_domains":urls(20),"exclude_domains":urls(20),"time_range":text,"date":text,"from_date":text,"to_date":text,"countries":urls(20),"languages":urls(20)}),
+            &["query"],
+        ),
+        tool(
+            "querit_contents",
+            "Extract page contents with Querit",
+            json!({"urls":urls(10),"query":text,"format":{"type":"string","enum":["markdown","text","html"]},"crawl_timeout":{"type":"integer","minimum":1,"maximum":60},"max_characters":{"type":"integer","minimum":1,"maximum":1000000}}),
+            &["urls"],
+        ),
+    ];
     let tavily = vec![
         tool(
             "tavily_search",

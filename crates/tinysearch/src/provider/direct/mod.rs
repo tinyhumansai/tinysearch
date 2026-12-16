@@ -115,7 +115,7 @@ fn normalize_response(
 ) -> Result<ExecuteToolResponse> {
     let value = match provider {
         "brave" => brave::unwrap(request, &value),
-        "querit" => querit::unwrap(&value)?,
+        "querit" => querit::unwrap(request, &value)?,
         "serply" => serply::unwrap(request, &value),
         "tavily" => tavily::unwrap(request, value)?,
         "seltz" => seltz::unwrap(

@@ -1,14 +1,19 @@
-use super::{Prepared, count, required_string};
+use super::{Prepared, count, required_string, urls};
 use crate::{Error, ExecuteToolRequest, Result};
 use reqwest::Method;
 use serde_json::{Map, Value, json};
 use std::time::Duration;
 
 pub(super) fn prepare(request: &ExecuteToolRequest, key: &str) -> Result<Prepared> {
-    if request.name != "querit_search" {
-        return Err(Error::UnavailableTool(request.name.clone()));
-    }
     let args = &request.arguments;
+    match request.name.as_str() {
+        "querit_search" => prepare_search(args, key),
+        "querit_contents" => prepare_contents(args, key),
+        _ => Err(Error::UnavailableTool(request.name.clone())),
+    }
+}
+
+fn prepare_search(args: &Value, key: &str) -> Result<Prepared> {
     let mut count_args = args.clone();
     if count_args.get("max_results").is_none()
         && let Some(alias) = args.get("count")
@@ -28,6 +33,52 @@ pub(super) fn prepare(request: &ExecuteToolRequest, key: &str) -> Result<Prepare
         vec![],
         ("Authorization", format!("Bearer {key}")),
         Duration::from_secs(35),
+    ))
+}
+
+fn prepare_contents(args: &Value, key: &str) -> Result<Prepared> {
+    let target_urls = urls(args)?;
+    if target_urls.as_array().is_none_or(|items| items.len() > 10) {
+        return Err(Error::InvalidArguments);
+    }
+    let format = match args.get("format").and_then(Value::as_str) {
+        Some(value @ ("markdown" | "text" | "html")) => value,
+        None => "markdown",
+        Some(_) => return Err(Error::InvalidArguments),
+    };
+    let mut body = json!({
+        "urls": target_urls,
+        "format": format,
+        "extrasMeta": true
+    });
+    if let Some(timeout) = args.get("crawl_timeout").and_then(Value::as_u64) {
+        if !(1..=60).contains(&timeout) {
+            return Err(Error::InvalidArguments);
+        }
+        body["crawlTimeout"] = json!(timeout);
+    }
+    if let Some(max_chars) = args.get("max_characters").and_then(Value::as_u64) {
+        if !(1..=1_000_000).contains(&max_chars) {
+            return Err(Error::InvalidArguments);
+        }
+        body["contentMaxChars"] = json!(max_chars);
+    }
+    if let Some(query) = args
+        .get("query")
+        .and_then(Value::as_str)
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+    {
+        body["highlights"] = json!({ "query": query });
+    }
+    Ok((
+        Method::POST,
+        "https://api.querit.ai/v1",
+        "/contents".into(),
+        Some(body),
+        vec![],
+        ("Authorization", format!("Bearer {key}")),
+        Duration::from_secs(65),
     ))
 }
 
@@ -123,7 +174,7 @@ fn object_or_include_map(value: Option<Value>) -> Map<String, Value> {
     }
 }
 
-pub(super) fn unwrap(value: &Value) -> Result<Value> {
+pub(super) fn unwrap(request: &ExecuteToolRequest, value: &Value) -> Result<Value> {
     let payload = value
         .pointer("/response_data/aiapi_res")
         .or_else(|| value.get("aiapi_res"))
@@ -133,9 +184,18 @@ pub(super) fn unwrap(value: &Value) -> Result<Value> {
         .and_then(Value::as_i64)
         .unwrap_or(0);
     if code != 0 && code != 200 {
-        return Err(Error::Provider(format!(
-            "Querit returned error_code {code}"
-        )));
+        let message = payload
+            .get("error_msg")
+            .and_then(Value::as_str)
+            .map(str::trim)
+            .filter(|s| !s.is_empty());
+        return Err(Error::Provider(match message {
+            Some(msg) => format!("Querit returned error_code {code}: {msg}"),
+            None => format!("Querit returned error_code {code}"),
+        }));
+    }
+    if request.name == "querit_contents" {
+        return unwrap_contents(payload);
     }
     let items = payload
         .pointer("/results/result")
@@ -155,11 +215,68 @@ pub(super) fn unwrap(value: &Value) -> Result<Value> {
                     .join(" ");
                 item["snippet"] = json!(snippet);
             }
+            if item.get("published_date").is_none()
+                && let Some(page_age) = item.get("page_age").cloned()
+            {
+                item["published_date"] = page_age;
+            }
             item
         })
         .collect();
     let mut out = Map::new();
     out.insert("results".into(), Value::Array(results));
+    if let Some(id) = payload.get("search_id") {
+        out.insert("searchId".into(), id.clone());
+    }
+    Ok(Value::Object(out))
+}
+
+fn unwrap_contents(payload: &Value) -> Result<Value> {
+    let failed = payload
+        .get("statuses")
+        .and_then(Value::as_array)
+        .map_or(0, |statuses| {
+            statuses
+                .iter()
+                .filter(|entry| entry.get("status").and_then(Value::as_str) == Some("failed"))
+                .count()
+        });
+    let items = payload
+        .get("results")
+        .and_then(Value::as_array)
+        .cloned()
+        .unwrap_or_default();
+    if items.is_empty() && failed > 0 {
+        return Err(Error::Provider(format!(
+            "Querit contents failed for {failed} URLs"
+        )));
+    }
+    let results: Vec<Value> = items
+        .into_iter()
+        .map(|mut item| {
+            if let Some(meta) = item.get("extrasMeta").and_then(Value::as_object).cloned() {
+                if item.get("title").and_then(Value::as_str).is_none()
+                    && let Some(title) = meta.get("title")
+                {
+                    item["title"] = title.clone();
+                }
+                if item.get("url").and_then(Value::as_str).is_none()
+                    && let Some(url) = meta.get("url")
+                {
+                    item["url"] = url.clone();
+                }
+                if item.get("published_date").is_none()
+                    && let Some(published) = meta.get("publishTime")
+                {
+                    item["published_date"] = published.clone();
+                }
+            }
+            item
+        })
+        .collect();
+    let mut out = Map::new();
+    out.insert("results".into(), Value::Array(results));
+    out.insert("failed_count".into(), json!(failed));
     if let Some(id) = payload.get("search_id") {
         out.insert("searchId".into(), id.clone());
     }
