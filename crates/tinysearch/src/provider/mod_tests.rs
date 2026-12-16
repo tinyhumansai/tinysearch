@@ -1496,35 +1496,7 @@ fn direct_provider_config_controls_default_count_and_timeout() -> TestResult<()>
 }
 
 #[tokio::test]
-async fn querit_and_tavily_direct_map_auth_and_status() -> TestResult<()> {
-    let (url, server) = mock(200,json!({"response_data":{"aiapi_res":{"error_code":0,"search_id":42,"results":{"result":[{"url":"https://querit.test","sentence":["One","two"]}]}}}})).await?;
-    let result = direct::run(
-        &Client::new(),
-        "querit",
-        &ProviderConfig {
-            base_url: Some(url),
-            credential: Some("q-secret".into()),
-            ..ProviderConfig::default()
-        },
-        &request(
-            "querit_search",
-            json!({"query":"rust","countries":["united states"]}),
-        ),
-    )
-    .await?;
-    let sent = server.await??;
-    assert!(sent.starts_with("POST /search "));
-    assert!(
-        sent.to_ascii_lowercase()
-            .contains("authorization: bearer q-secret")
-    );
-    assert!(sent.contains("\"countries\":{\"include\":[\"united states\"]}"));
-    assert_eq!(result.results[0].snippet.as_deref(), Some("One two"));
-    assert_eq!(
-        result.provider_data.ok_or("missing provider data")?["searchId"],
-        42
-    );
-
+async fn querit_contents_maps_partial_success_and_metadata() -> TestResult<()> {
     let (contents_url, contents_server) = mock(
         200,
         json!({
@@ -1591,7 +1563,11 @@ async fn querit_and_tavily_direct_map_auth_and_status() -> TestResult<()> {
         .ok_or("missing contents provider data")?;
     assert_eq!(contents_meta["searchId"], 43);
     assert_eq!(contents_meta["failed_count"], 1);
+    Ok(())
+}
 
+#[tokio::test]
+async fn querit_direct_surfaces_contents_and_error_msg_failures() -> TestResult<()> {
     let (failed_url, failed_server) = mock(
         200,
         json!({
@@ -1641,6 +1617,38 @@ async fn querit_and_tavily_direct_map_auth_and_status() -> TestResult<()> {
     .ok_or("expected Querit error_code 401 failure")?;
     let _ = err_server.await??;
     assert!(auth_err.to_string().contains("Invalid API key"));
+    Ok(())
+}
+
+#[tokio::test]
+async fn querit_and_tavily_direct_map_auth_and_status() -> TestResult<()> {
+    let (url, server) = mock(200,json!({"response_data":{"aiapi_res":{"error_code":0,"search_id":42,"results":{"result":[{"url":"https://querit.test","sentence":["One","two"]}]}}}})).await?;
+    let result = direct::run(
+        &Client::new(),
+        "querit",
+        &ProviderConfig {
+            base_url: Some(url),
+            credential: Some("q-secret".into()),
+            ..ProviderConfig::default()
+        },
+        &request(
+            "querit_search",
+            json!({"query":"rust","countries":["united states"]}),
+        ),
+    )
+    .await?;
+    let sent = server.await??;
+    assert!(sent.starts_with("POST /search "));
+    assert!(
+        sent.to_ascii_lowercase()
+            .contains("authorization: bearer q-secret")
+    );
+    assert!(sent.contains("\"countries\":{\"include\":[\"united states\"]}"));
+    assert_eq!(result.results[0].snippet.as_deref(), Some("One two"));
+    assert_eq!(
+        result.provider_data.ok_or("missing provider data")?["searchId"],
+        42
+    );
 
     for (tool, args, path, payload) in [
         (
